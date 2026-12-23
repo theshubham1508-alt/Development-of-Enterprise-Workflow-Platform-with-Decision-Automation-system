@@ -1,54 +1,54 @@
--- SQL Task - Enterprise Workflow Platform with Decision Automation System
--- Intern: Shubham Kumar (theshubham1508-alt)
-
--- 1. Create Tables
-CREATE TABLE agents (
-    agent_id INT PRIMARY KEY,
-    agent_name VARCHAR(100) NOT NULL,
-    module_code VARCHAR(10) NOT NULL,
-    role_description VARCHAR(255)
+CREATE TABLE agent_tasks (
+    task_id VARCHAR(32) PRIMARY KEY,
+    user_request TEXT NOT NULL,
+    agent_name VARCHAR(50) NOT NULL, -- analysis_agent | decision_agent
+    status VARCHAR(20) NOT NULL,     -- completed | partial | failed
+    next_agent VARCHAR(50),
+    error_code VARCHAR(50),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE workflows (
-    workflow_id INT PRIMARY KEY,
-    workflow_name VARCHAR(150) NOT NULL,
-    priority VARCHAR(20) CHECK (priority IN ('High', 'Medium', 'Low')),
-    status VARCHAR(30) DEFAULT 'Pending',
-    assigned_agent_id INT,
-    execution_time_sec DECIMAL(10, 2),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (assigned_agent_id) REFERENCES agents(agent_id)
+CREATE TABLE analysis_metrics (
+    task_id VARCHAR(32) PRIMARY KEY,
+    previous_sales DECIMAL(12, 2),
+    current_sales DECIMAL(12, 2),
+    sales_change_pct DECIMAL(6, 2),
+    customer_complaints INT,
+    customer_satisfaction DECIMAL(5, 2),
+    analysis_summary TEXT,
+    FOREIGN KEY (task_id) REFERENCES agent_tasks(task_id)
 );
 
--- 2. Insert Sample Data
-INSERT INTO agents (agent_id, agent_name, module_code, role_description) VALUES
-(1, 'Planning & Research Agent', 'M4', 'Breaks down requests and gathers context'),
-(2, 'Analysis Agent', 'M5', 'Analyzes structured and unstructured data'),
-(3, 'Decision Agent', 'M5', 'Evaluates options and recommends final actions'),
-(4, 'Memory Agent', 'M6', 'Maintains short-term and long-term workflow memory');
+CREATE TABLE decision_options (
+    option_id INT PRIMARY KEY,
+    task_id VARCHAR(32) NOT NULL,
+    option_name VARCHAR(120) NOT NULL,
+    cost DECIMAL(10, 2) NOT NULL,
+    benefit DECIMAL(10, 2) NOT NULL,
+    risk DECIMAL(10, 2) DEFAULT 0,
+    weighted_score DECIMAL(10, 2),
+    is_recommended BOOLEAN DEFAULT FALSE,
+    FOREIGN KEY (task_id) REFERENCES agent_tasks(task_id)
+);
 
-INSERT INTO workflows (workflow_id, workflow_name, priority, status, assigned_agent_id, execution_time_sec) VALUES
-(101, 'Invoice Approval Automation', 'High', 'Completed', 3, 12.40),
-(102, 'Customer Churn Risk Analysis', 'High', 'Completed', 2, 18.75),
-(103, 'Weekly Operations Summary', 'Medium', 'In Progress', 2, 9.20),
-(104, 'Vendor Policy Lookup', 'Low', 'Pending', 1, 5.10),
-(105, 'Loan Eligibility Decision', 'High', 'Completed', 3, 14.30);
+INSERT INTO agent_tasks VALUES
+('TASK001', 'Analyze monthly business performance', 'analysis_agent', 'completed', 'decision_agent', NULL, CURRENT_TIMESTAMP),
+('TASK002', 'Evaluate business improvement options', 'decision_agent', 'completed', NULL, NULL, CURRENT_TIMESTAMP);
 
--- 3. Analytical Queries
--- Query A: Count workflows by status
-SELECT status, COUNT(*) AS total_workflows
-FROM workflows
-GROUP BY status;
+INSERT INTO analysis_metrics VALUES
+('TASK001', 50000.00, 40000.00, -20.00, 25, 65.00, 'Sales decreased by 20%; high complaints (>20); CSAT <70%.');
 
--- Query B: Average execution time per agent
-SELECT a.agent_name, a.module_code, ROUND(AVG(w.execution_time_sec), 2) AS avg_exec_time_sec
-FROM agents a
-LEFT JOIN workflows w ON a.agent_id = w.assigned_agent_id
-GROUP BY a.agent_name, a.module_code
-ORDER BY avg_exec_time_sec DESC;
+INSERT INTO decision_options VALUES
+(1, 'TASK002', 'Improve Marketing', 10, 25, 5, NULL, FALSE),
+(2, 'TASK002', 'Improve Customer Service', 8, 30, 3, NULL, TRUE),
+(3, 'TASK002', 'Offer Discounts', 15, 20, 8, NULL, FALSE);
 
--- Query C: High-priority completed workflows
-SELECT workflow_id, workflow_name, execution_time_sec
-FROM workflows
-WHERE priority = 'High' AND status = 'Completed'
-ORDER BY execution_time_sec ASC;
+-- Recommended option per task
+SELECT task_id, option_name, cost, benefit, risk
+FROM decision_options
+WHERE is_recommended = TRUE;
+
+-- Failed or partial agent executions
+SELECT task_id, agent_name, status, error_code
+FROM agent_tasks
+WHERE status <> 'completed';
