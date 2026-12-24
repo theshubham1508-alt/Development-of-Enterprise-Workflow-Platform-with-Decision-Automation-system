@@ -1,11 +1,9 @@
-
 """
 M5 Pydantic Schemas
 AI Agent Coordination Engine
 
-Status: PROVISIONAL
-These schemas follow the M1 documented agent contracts.
-Final approval from M7 is still pending.
+Status: APPROVED
+Final approval and LangGraph integration confirmed by M7.
 """
 
 from typing import Any, Literal
@@ -27,6 +25,7 @@ class AgentError(BaseModel):
 
     code: str = Field(min_length=1)
     message: str = Field(min_length=1)
+    agent_name: str | None = None
     details: str | None = None
 
 
@@ -120,12 +119,16 @@ class DecisionOption(BaseModel):
 
     risk: float = Field(default=0, ge=0)
 
+
 class DecisionCriteria(BaseModel):
+    """Weights used to evaluate decision options."""
+
     model_config = ConfigDict(extra="forbid")
 
     benefit_weight: float = Field(default=1.0, ge=0)
     cost_weight: float = Field(default=1.0, ge=0)
     risk_weight: float = Field(default=1.0, ge=0)
+
 
 class DecisionInput(BaseModel):
     """Input received by the Decision Agent."""
